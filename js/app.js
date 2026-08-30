@@ -118,24 +118,100 @@ function getCurrentUser() {
 }
 function isLoggedIn() { return !!getCurrentUser(); }
 function signupUser() {
+
   const name = document.getElementById('signupName')?.value.trim();
+
+  const phone = document.getElementById('signupPhone')?.value.trim();
+
   const email = document.getElementById('signupEmail')?.value.trim().toLowerCase();
+
   const password = document.getElementById('signupPassword')?.value || '';
-  const confirmPassword = document.getElementById('signupConfirmPassword')?.value || '';
-  if (!name || !email || !password || !confirmPassword) { toast('Please fill all fields'); return; }
+
+  const confirmPassword =
+    document.getElementById('signupConfirmPassword')?.value || '';
+
+
+  // Check all fields
+  if (!name || !phone || !email || !password || !confirmPassword) {
+    toast('Please fill all fields');
+    return;
+  }
+
+
+  // Mobile number validation
+  if (!/^[6-9]\d{9}$/.test(phone)) {
+    toast('Please enter a valid 10-digit mobile number');
+    return;
+  }
+
+
+  // Email validation
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     toast('Please enter a valid email');
     return;
-  } if (password.length < 6) { toast('Password must be at least 6 characters'); return; }
-  if (password !== confirmPassword) { toast('Passwords do not match'); return; }
+  }
+
+
+  // Password validation
+  if (password.length < 6) {
+    toast('Password must be at least 6 characters');
+    return;
+  }
+
+
+  // Confirm password
+  if (password !== confirmPassword) {
+    toast('Passwords do not match');
+    return;
+  }
+
+
+  // Get existing users
   const users = getUsers();
-  if (users.some(u => u.email === email)) { toast('Email already registered'); return; }
-  const newUser = { id: Date.now(), name, email, password, phone: '', memberSince: new Date().getFullYear() };
+
+
+  // Check duplicate email
+  if (users.some(u => u.email === email)) {
+    toast('Email already registered');
+    return;
+  }
+
+
+  // Create new user
+  const newUser = {
+    id: Date.now(),
+    name: name,
+    phone: phone,
+    email: email,
+    password: password,
+    memberSince: new Date().getFullYear()
+  };
+
+
+  // Save user
   users.push(newUser);
   saveUsers(users);
-  localStorage.setItem('giftcraft_current_user', JSON.stringify({ id: newUser.id, name: newUser.name, email: newUser.email }));
+
+
+  // Set current logged-in user
+  localStorage.setItem(
+    'giftcraft_current_user',
+    JSON.stringify({
+      id: newUser.id,
+      name: newUser.name,
+      email: newUser.email,
+      phone: newUser.phone,
+      memberSince: newUser.memberSince
+    })
+  );
+
+
   toast('Account created successfully 🎉');
-  setTimeout(() => go('#/account'), 500);
+
+
+  setTimeout(() => {
+    go('#/account');
+  }, 500);
 }
 function loginUser() {
   const emailInput = document.getElementById('loginEmail');
@@ -173,7 +249,8 @@ function loginUser() {
     JSON.stringify({
       id: user.id,
       name: user.name,
-      email: user.email
+      email: user.email,
+      phone: user.phone ||''
     })
   );
 
