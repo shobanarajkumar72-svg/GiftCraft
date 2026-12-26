@@ -1,0 +1,7 @@
+{
+  "name": "giftcraft",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": { "start": "node server/server.js", "test": "node --test" },
+  "engines": { "node": ">=22.13" }
+}
