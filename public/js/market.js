@@ -15,6 +15,7 @@ function Header(){
       <form class="mk-search" onsubmit="searchStore(event)" role="search">
         <span>🔍</span><input id="mkq" type="search" placeholder="Search gifts, mugs, frames…" value="${esc(state.shop.search)}">
       </form>
+      <button class="mk-theme" type="button" onclick="toggleTheme()" aria-label="Dark mode" title="Dark mode">🌓</button>
       <nav class="mk-actions">
         ${tab(isLoggedIn()?'#/account':'#/login','👤', isLoggedIn()? esc(getCurrentUser().name.split(' ')[0]) : 'Login')}
         ${tab('#/wishlist','🤍','Wishlist',state.wishlist.size)}
@@ -76,6 +77,7 @@ function HomePage(){
     <div class="mk-banners" id="banners">${banners.map(([t,s,icon,href,c])=>`<a href="${href}" style="background:linear-gradient(120deg,${c})"><div><h3>${t}</h3><p>${s}</p><span>Shop now →</span></div><b>${icon}</b></a>`).join('')}</div>
     <div class="mk-trust"><span>💵 Cash on Delivery</span><span>↩️ Cancel before packing</span><span>🖨️ Free reprint if damaged</span></div>
   </section>
+  ${rail('👀 Recently Viewed', recentProducts(), '#/shop')}
   ${rail('🔥 Top Deals', deals, '#/shop?sort=discount')}
   <section class="wrap mk-block"><div class="mk-head"><h2>Shop by Occasion</h2><a href="#/categories">View all</a></div>
     <div class="mk-tiles">${CATEGORIES.slice(0,8).map(c=>`<a href="#/shop?cat=${c.id}"><span>${c.emoji}</span>${c.name.replace(' Gifts','')}</a>`).join('')}</div></section>
@@ -145,6 +147,7 @@ function addFromPage(id){
 function ProductPage(id){
   const p = findProduct(id);
   if(!p) return `${Header()}<div class="wrap badge-empty"><h3>This product is not available.</h3><a class="btn btn-primary" href="#/shop">Browse gifts</a></div>`;
+  rememberViewed(p.id);
   if(state.currentProduct !== p.id){ state.currentProduct = p.id; state.customizer = { ...newCustomizer(p), message:'' }; }
   const cz = state.customizer, off = discountOf(p), price = p.price + (cz.photo?100:0);
   const related = PRODUCTS.filter(r=>r.id!==p.id && (r.cat===p.cat || r.occasion.some(o=>p.occasion.includes(o))));
@@ -171,7 +174,7 @@ function ProductPage(id){
         <div class="field"><textarea id="czMsg" placeholder="Message (optional)" oninput="state.customizer.message=this.value">${esc(cz.message)}</textarea></div>
         <a href="#/customize/${p.id}" style="color:var(--garnet);font-weight:700;">👁️ Live preview →</a></div>`:''}
       <div class="mk-panel"><h3>Product details</h3><p>${p.desc}</p></div>
-      <div class="mk-panel"><h3>Delivery</h3><p>🚚 Standard 4–6 days: ₹79, free above ₹999<br>⚡ Express 1–2 days: ₹149<br>💵 Cash on Delivery available</p></div>
+      <div class="mk-panel"><h3>Delivery</h3><p>🚚 Standard 4–6 days: ₹79, free above ₹999<br>⚡ Express 1–2 days: ₹149<br>💵 Cash on Delivery available</p>${PincodeCheck()}</div>
       <div class="mk-buy">
         <button class="btn btn-outline" ${p.stock<=0?'disabled':''} onclick="addFromPage('${p.id}')">🛒 Add to Cart</button>
         <button class="btn btn-primary" ${p.stock<=0?'disabled':''} onclick="buyNow('${p.id}',${!!p.customizable})">⚡ Buy Now</button>

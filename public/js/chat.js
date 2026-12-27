@@ -9,14 +9,15 @@
   const button = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
   const fab = button('gc-fab', '', () => toggle(true));
-  fab.append(el('span', 'gc-fab-icon', '✨'), el('span', 'gc-fab-label', 'Chat with AI'));
+  fab.append(botLogo('gc-fab-icon'), el('span', 'gc-fab-label', 'Ask Gifty'));
   fab.setAttribute('aria-label', 'Open gift assistant');
   const panel = el('div', 'gc-chat'); panel.hidden = true;
   const head = el('div', 'gc-head');
   const title = el('div'); const mode = el('small', '', 'Online');
   title.className = 'gc-title';
-  const name = el('div'); name.append(el('strong', '', 'GiftCraft AI'), mode);
-  title.append(el('span', 'gc-avatar', '🎁'), name);
+  const name = el('div'); name.append(el('strong', '', 'Gifty · AI Agent'), mode);
+  const avatar = el('span', 'gc-avatar'); avatar.append(botLogo());
+  title.append(avatar, name);
   const actions = el('div');
   actions.append(
     button('gc-x', '↺', () => { saved = { log: [], context: {} }; persist(); draw(); }),
@@ -33,8 +34,29 @@
   const sendBtn = el('button', 'gc-send', '➤'); sendBtn.type = 'submit'; sendBtn.title = 'Send';
   const mic = button('gc-mic', '🎤', listen); mic.title = 'Speak';
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  form.append(input, ...(Speech ? [mic] : []), sendBtn);
-  form.onsubmit = (e) => { e.preventDefault(); if (busy) controller?.abort(); else send(input.value); };
+  let photo = null;
+  const file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+  const clip = button('gc-mic', '📷', () => { if (photo) setPhoto(null); else file.click(); });
+  clip.title = 'Send a photo for gift ideas';
+  function setPhoto(data) {
+    photo = data; clip.textContent = data ? '✅' : '📷'; clip.title = data ? 'Photo attached — tap to remove' : 'Send a photo for gift ideas';
+    input.placeholder = data ? 'Photo ready. Press send…' : 'English / Tanglish / தமிழ்…';
+  }
+  file.onchange = () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 768 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); setPhoto(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => toast('Could not read that photo');
+    img.src = url;
+  };
+  form.append(file, clip, input, ...(Speech ? [mic] : []), sendBtn);
+  form.onsubmit = (e) => { e.preventDefault(); if (busy) controller?.abort(); else send(input.value || (photo ? 'Indha photo-ku etha gift suggest pannunga' : '')); };
   panel.append(head, body, form);
   document.body.append(fab, panel);
 
@@ -42,7 +64,7 @@
     panel.hidden = !open; fab.hidden = open;
     if (open) {
       draw(); input.focus();
-      api('/api/chat/status').then((r) => { mode.textContent = r.provider === 'offline' ? 'Smart mode — add an AI key for full chat' : 'AI powered · ask anything'; }).catch(() => { mode.textContent = 'Offline'; });
+      api('/api/chat/status').then((r) => { mode.textContent = r.provider === 'offline' ? 'Smart mode · simple commands work' : 'Ask anything · I can do it for you'; }).catch(() => { mode.textContent = 'Offline'; });
     }
   }
 
@@ -106,6 +128,7 @@
       button('gc-chip', p.customizable ? 'Customize' : 'Add to cart', () => {
         if (p.customizable) { toggle(false); go(`#/customize/${p.id}`); } else quickAdd(p.id);
       }));
+    if (p.customizable && p.stock > 0) row.append(button('gc-chip', '🛒 Add', () => addToCart(p)));
     info.append(row); card.append(img, info);
     return card;
   }
@@ -123,6 +146,21 @@
       else body.append(markdown(el('div', 'gc-msg bot'), m.text));
       if (m.role === 'bot' && saved.log.length) body.append(button('gc-copy', '⧉ Copy', () => navigator.clipboard?.writeText(m.text).then(() => toast('Copied'), () => toast('Could not copy'))));
       (m.products || []).forEach((id) => { const c = productCard(id); if (c) body.append(c); });
+      if (m.cancel && i === log.length - 1) body.append(button('gc-chip', `Yes, cancel ${m.cancel}`, async () => {
+        const id = m.cancel; delete m.cancel;
+        try {
+          await api(`/api/orders/${id}/cancel`, 'POST', {});
+          await refreshStore(); await loadOrders();
+          saved.log.push({ role: 'bot', text: `Order ${id} cancel aaiduchu ✅` });
+          if (/^#\/(track|account)/.test(state.route)) render();
+        } catch (e) { saved.log.push({ role: 'bot', text: `⚠️ ${e.message}` }); }
+        persist(); draw();
+      }));
+      if (m.steps) {
+        const list = el('ol', 'gc-steps');
+        m.steps.forEach((s) => list.append(el('li', s.state, s.label)));
+        body.append(list);
+      }
       (m.suggestions || []).forEach((s) => body.append(button('gc-suggest', `${s}  — use this`, () => useMessage(s))));
       if (m.link) body.append(button('gc-chip', `${m.link.label} →`, () => { toggle(false); go(m.link.href); }));
       if (i === log.length - 1 && m.chips?.length) {
@@ -140,16 +178,19 @@
   async function send(raw) {
     const message = String(raw).trim();
     if (!message || busy) return;
+    const image = photo; setPhoto(null);
     busy = true; controller = new AbortController(); sendBtn.textContent = '■'; sendBtn.title = 'Stop';
     input.value = ''; input.style.height = 'auto';
     const history = saved.log.slice(-20).map((m) => ({ role: m.role, text: m.text }));
-    saved.log.push({ role: 'user', text: message }); draw(true);
+    saved.log.push({ role: 'user', text: image ? `📷 ${message}` : message }); draw(true);
     const session = saved;
     let text = '', live = null;
     try {
       const res = await fetch('/api/chat', {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, history, context: session.context, stream: true }),
+        body: JSON.stringify({ message, history, context: session.context, stream: true, image: image || undefined,
+          cart: state.cart.map((l) => ({ id: l.product.id, qty: l.qty })),
+          suggested: [...saved.log].reverse().find((m) => m.products?.length)?.products }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Request failed');
       const reader = res.body.getReader(), decoder = new TextDecoder();
@@ -166,13 +207,14 @@
           if (session !== saved) continue;
           if (!live?.isConnected) { body.querySelector('.gc-typing')?.remove(); live = el('div', 'gc-msg bot'); body.append(live); }
           const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 60;
-          live.replaceChildren(); markdown(live, text);
+          live.replaceChildren(); markdown(live, text.replace(/\[\[[\s\S]*$/, ''));
           if (atBottom) body.scrollTop = body.scrollHeight;
         }
       }
       if (!done) throw new Error('Connection lost');
       session.context = done.context;
-      session.log.push({ role: 'bot', text: done.reply, products: done.products, suggestions: done.suggestions, chips: done.chips, link: done.link });
+      session.log.push({ role: 'bot', text: done.reply, products: done.products, suggestions: done.suggestions, chips: done.chips, link: done.link, cancel: done.cancel });
+      if (done.actions?.length) await runActions(done.actions, session.log.at(-1), () => { if (session === saved) draw(); }, () => toggle(false));
     } catch (e) {
       const note = e.name === 'AbortError' ? '⏹ Stopped' : `⚠️ ${e.message}`;
       session.log.push({ role: 'bot', text: text ? `${text}\n\n${note}` : note });

@@ -495,6 +495,7 @@ function LoginPage(){
       <div class="field"><span class="field-label">Email Address</span><input type="email" id="loginEmail" placeholder="Enter your email"></div>
       <div class="field"><span class="field-label">Password</span><input type="password" id="loginPassword" placeholder="Enter your password" onkeydown="if(event.key==='Enter') loginUser()"></div>
       <button class="btn btn-primary btn-block" onclick="loginUser()">Login</button>
+      <p class="auth-switch" style="margin-top:12px;"><button onclick="go('#/forgot')">Forgot password?</button></p>
       <div class="auth-divider"><span>OR</span></div>
       <p class="auth-switch">Don't have an account? <button onclick="showSignup()">Create Account</button></p>
     </div>
@@ -618,6 +619,7 @@ function render(){
     case 'confirmation': html = ConfirmationPage(); break;
     case 'track': html = TrackingPage(); break;
     case 'login': html = LoginPage(); break;
+    case 'forgot': html = ForgotPage(); break;
     case 'signup': html = SignupPage(); break;
     case 'account': html = AccountPage(); break;
     case 'offers': html = OffersPage(); break;

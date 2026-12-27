@@ -233,6 +233,8 @@ function TrackingPage(){
         <div class="sum-row"><span>Delivery by</span><span>${o.eta}</span></div>
         <div class="sum-row"><span>Ship to</span><span style="text-align:right;max-width:200px;">${esc(o.address.addr)}, ${esc(o.address.city)}</span></div>
         ${o.stage>0 && o.stage<=3? `<button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="cancelMyOrder('${o.id}')">Cancel Order</button>`:''}
+        ${o.stage>0 && o.paymentStatus!=='pending'? `<button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="printReceipt('${o.id}')">🧾 Receipt</button>`:''}
+        ${ProblemBox(o)}
       </div>
       <div class="timeline">${o.stage===0? '<p>This order was cancelled.</p>' : STAGES.map((s,i)=>`
         <div class="tl-item"><div class="tl-dot-col"><div class="tl-dot ${i<current?'done':i===current?'active':''}"></div>${i<6?`<div class="tl-line ${i<current?'done':''}"></div>`:''}</div>
