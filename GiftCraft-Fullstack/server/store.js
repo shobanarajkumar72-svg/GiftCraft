@@ -21,6 +21,17 @@ if (!db.prepare('SELECT 1 FROM coupons').get()) {
   add.run('FREESHIP', 'freeship', 0, 499, 0, 'Free standard delivery on orders of ₹499 or more');
 }
 
+// Sample keychain and hamper: swap the broken link or the drawing for a real photo (CC0, WordPress Photo Directory).
+// A photo uploaded by the admin is left alone.
+for (const [id, old, fixed] of [
+  ['p4', ['photo-1622560481156', 'images/keychain.png'], 'https://pd.w.org/2026/06/696a1ee85011e426.59363227.jpeg'],
+  ['p11', ['photo-1607344645866', 'images/hamper.png'], 'https://pd.w.org/2023/01/18263b1d6ec25fe71.69141949.jpg'],
+]) {
+  const row = db.prepare('SELECT data FROM products WHERE id = ?').get(id);
+  const data = row && JSON.parse(row.data);
+  if (data && old.some((o) => data.img.includes(o))) db.prepare('UPDATE products SET data = ? WHERE id = ?').run(JSON.stringify({ ...data, img: fixed, thumbs: [fixed] }), id);
+}
+
 // One shared array, refilled in place, so the chatbot always sees current products.
 const PRODUCTS = [];
 function reload() {
