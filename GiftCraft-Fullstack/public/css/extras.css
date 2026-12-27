@@ -1,0 +1,41 @@
+.mk-theme{background:none;font-size:20px;padding:4px;}
+#receipt{display:none;}
+@media print{
+  body>*{display:none !important;}
+  body>#receipt{display:block !important;color:#000;background:#fff;font-family:sans-serif;padding:20px;}
+  #receipt table{width:100%;border-collapse:collapse;margin:16px 0;}
+  #receipt td{border-bottom:1px solid #ccc;padding:8px 0;color:#000;}
+  #receipt td:last-child{text-align:right;}
+  #receipt p,#receipt h2{color:#000;margin:8px 0;}
+}
+/* gentle entrance */
+section.mk-block{animation:mk-rise .4s ease-out both;}
+@keyframes mk-rise{from{opacity:0;transform:translateY(10px);}}
+.mk-img img{transition:transform .35s;}
+.mk-card:hover .mk-img img{transform:scale(1.06);}
+.mk-circles a span{transition:transform .2s;}.mk-circles a:hover span{transform:translateY(-4px) scale(1.06);}
+@media(prefers-reduced-motion:reduce){section.mk-block{animation:none;}}
+/* dark mode */
+@media screen{
+:root[data-theme="dark"]{--paper:#121016;--paper-2:#1D1A23;--line:#34303D;--ink:#F1EDF5;--ink-soft:#ADA6B8;--garnet:#E05A74;--garnet-deep:#F08A9D;--gold-soft:#3A3020;color-scheme:dark;}
+[data-theme="dark"] body{background:var(--paper);color:var(--ink);}
+[data-theme="dark"] :is(.mk-header,.mk-bottom,.mk-search,.mk-circles,.mk-trust,.mk-tiles a,.mk-card,.mk-panel,.mk-buy,.mk-filters select,.mk-filters button,.mk-options button:not(.dot),.auth-card,.gc-chat,.gc-form,.gc-card,.gc-msg.bot,.gc-chip,.gc-suggest){background-color:var(--paper-2);color:var(--ink);}
+[data-theme="dark"] :is(input,select,textarea){background-color:#26222E !important;color:var(--ink) !important;border-color:var(--line);}
+[data-theme="dark"] .mk-search input{background:transparent !important;}
+[data-theme="dark"] .gc-body{background:var(--paper);}
+[data-theme="dark"] .gc-head{background:linear-gradient(135deg,#7E1A2D,#241A2E);}
+[data-theme="dark"] .gc-hero strong{color:var(--ink);}
+[data-theme="dark"] :is(.mk-filters button.on,.mk-options button.on:not(.dot)){background:#3A2029;}
+[data-theme="dark"] .mk-circles span{background:#2E2833;}
+[data-theme="dark"] :is(.summary-box,.acc-tab,.offer-card,footer){border-color:var(--line);}
+[data-theme="dark"] :is(.summary-box,.cart-line,.review-card,.step-pill){background-color:var(--paper-2);color:var(--ink);}
+[data-theme="dark"] [style*="background:#fff"]{background:var(--paper-2) !important;}
+[data-theme="dark"] footer{background:#0C0A10;}
+[data-theme="dark"] footer :is(h4,a,p){color:#CFC8D9;}
+/* light buttons and toasts keep dark text */
+[data-theme="dark"] .mk-banners span{color:#241A2E;}
+[data-theme="dark"] :is(.toast,.mk-install,.acc-tab.active,.cz-tab.active,.size-opt.sel,.btn-outline:hover){color:#17131D;}
+[data-theme="dark"] .btn-primary{color:#fff;}
+[data-theme="dark"] .mk-pill{background:#2E2833;color:var(--ink);}
+[data-theme="dark"] .mk-img{background:#26222E;}
+}

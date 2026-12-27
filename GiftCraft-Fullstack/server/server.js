@@ -8,6 +8,8 @@ const crypto = require('node:crypto');
 const { db, hashPassword, verifyPassword } = require('./db');
 const store = require('./store');
 const payments = require('./payments');
+const extras = require('./extras');
+const { sendMail } = require('./mail');
 const { chat, provider } = require('./chat');
 const { CATEGORIES } = require('../public/js/catalog.js');
 
@@ -99,8 +101,22 @@ setInterval(() => { for (const l of listeners) l.res.write(': ping\n\n'); }, 250
 function tellSellers(row, message) {
   for (const s of shopsIn(JSON.parse(row.data))) if (s) for (const l of listeners) if (l.userId === s && !l.isAdmin) l.res.write(`data: ${JSON.stringify(message)}\n\n`);
 }
+// Email the customer when an order reaches a step they care about.
+function mailStatus(row, stage) {
+  if (stage === row.stage || ![0, 5, 7].includes(stage)) return;
+  const u = db.prepare('SELECT email, name FROM users WHERE id = ?').get(row.user_id);
+  const word = { 0: 'cancelled', 5: 'shipped', 7: 'delivered' }[stage];
+  sendMail(u.email, `Order ${row.id} ${word}`, `Hi ${u.name},\n\nYour GiftCraft order ${row.id} has been ${word}.`);
+}
+function mailPlaced(row) {
+  const u = db.prepare('SELECT email, name FROM users WHERE id = ?').get(row.user_id);
+  const data = JSON.parse(row.data);
+  sendMail(u.email, `Order ${row.id} placed`, `Hi ${u.name},\n\nThank you! We received your order ${row.id}.\n${data.items.map((i) => `- ${i.name} x ${i.qty}`).join('\n')}\nTotal: Rs. ${row.total}\nExpected by ${data.eta}.`);
+}
 function setStatus(row, stage, paymentStatus = row.payment_status) {
   const data = JSON.parse(row.data);
+  if (stage === 7 && row.stage !== 7) data.deliveredAt = Date.now();
+  mailStatus(row, stage);
   // A status set for the whole order applies to every shipment in it.
   if (stage > 0) data.shipments = Object.fromEntries(shopsIn(data).map((s) => [s, stage]));
   db.prepare('UPDATE orders SET stage = ?, payment_status = ?, data = ? WHERE id = ?').run(stage, paymentStatus, JSON.stringify(data), row.id);
@@ -111,6 +127,8 @@ function setShipment(row, sellerId, stage) {
   const data = JSON.parse(row.data);
   data.shipments = { ...shipmentsOf(row), [sellerId]: stage };
   const overall = Math.min(...Object.values(data.shipments));
+  if (overall === 7 && row.stage !== 7) data.deliveredAt = Date.now();
+  mailStatus(row, overall);
   db.prepare('UPDATE orders SET stage = ?, data = ? WHERE id = ?').run(overall, JSON.stringify(data), row.id);
   notify(row.user_id, { type: 'order', id: row.id, stage: overall, paymentStatus: row.payment_status });
 }
@@ -123,6 +141,7 @@ function markPaid(row) {
   // If money arrives after the order was cancelled, the shop owner has to refund it.
   if (row.stage === 0) return setStatus(row, 0, 'refund due');
   setStatus(row, Math.max(row.stage, 2), 'paid');
+  mailPlaced(row);
   notify(null, { type: 'new-order', id: row.id });
   tellSellers(row, { type: 'seller-order', id: row.id });
 }
@@ -142,6 +161,7 @@ setInterval(expireUnpaid, 5 * 60_000).unref();
 
 async function api(req, res, url) {
   const route = `${req.method} ${url.pathname}`;
+  if (await extras({ route, url, req, res, send, readBody, fail, str, limit, requireUser, requireAdmin })) return;
 
   if (route === 'GET /api/products') return send(res, 200, { products: store.PRODUCTS, categories: CATEGORIES });
   if (route === 'GET /api/store') return send(res, 200, { coupons: store.publicCoupons(), onlinePayment: payments.enabled() });
@@ -228,6 +248,7 @@ async function api(req, res, url) {
     if (payment === 'cod') {
       notify(null, { type: 'new-order', id });
       tellSellers(getOrder(id), { type: 'seller-order', id });
+      mailPlaced(getOrder(id));
       return send(res, 201, { order: orderOut(getOrder(id)) });
     }
     try {
@@ -321,7 +342,9 @@ async function api(req, res, url) {
     const b = await readBody(req);
     const message = str(b.message, 4000);
     if (!message) throw fail(400, 'Empty message');
-    const args = { message, history: b.history, context: b.context, user: currentUser(req), db };
+    const image = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(b.image || '')?.[1];
+    if (b.image && (!image || image.length > 1_500_000)) throw fail(400, 'That photo could not be used');
+    const args = { cart: b.cart, suggested: b.suggested, image, message, history: b.history, context: b.context, user: currentUser(req), db };
     if (!b.stream) return send(res, 200, await chat(args));
     // Streamed reply: one JSON object per line ("delta" pieces, then the final "done").
     const abort = new AbortController();

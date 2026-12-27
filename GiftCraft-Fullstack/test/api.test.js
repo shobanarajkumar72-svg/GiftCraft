@@ -149,3 +149,53 @@ test('phone number is saved at signup and can be changed', async () => {
   assert.equal((await call('/api/profile', 'POST', { phone: '9123456780' }, c)).status, 200);
   assert.equal((await call('/api/me', 'GET', null, c)).data.user.phone, '9123456780');
 });
+
+test('forgot password: code by mail, wrong code refused, old sessions end', async () => {
+  let log = '';
+  server.stdout.on('data', (d) => { log += d; });
+  const old = (await call('/api/auth/signup', 'POST', { name: 'Fp', email: 'fp@test.in', password: 'secret1' })).cookie;
+  assert.equal((await call('/api/auth/forgot', 'POST', { email: 'nobody@test.in' })).status, 200);
+  assert.equal((await call('/api/auth/forgot', 'POST', { email: 'fp@test.in' })).status, 200);
+  await new Promise((ok) => setTimeout(ok, 100));
+  const code = log.match(/code is (\d{6})/)[1];
+  const reset = (c) => call('/api/auth/reset', 'POST', { email: 'fp@test.in', code: c, password: 'newpass1' });
+  assert.equal((await reset(code === '111111' ? '222222' : '111111')).status, 400);
+  assert.equal((await reset(code)).status, 200);
+  assert.equal((await reset(code)).status, 400);
+  assert.equal((await call('/api/me', 'GET', null, old)).data.user, null);
+  assert.equal((await call('/api/auth/login', 'POST', { email: 'fp@test.in', password: 'newpass1' })).status, 200);
+});
+
+test('problem report only for own delivered orders; admin answers', async () => {
+  const body = { reason: 'Damaged', details: 'Cracked' };
+  const orderId = (await call('/api/orders', 'POST', { items: [{ productId: 'p2' }], address }, user)).data.order.id;
+  assert.equal((await call(`/api/orders/${orderId}/problem`, 'POST', body, user)).status, 400);
+  await call(`/api/admin/orders/${orderId}`, 'PATCH', { stage: 7 }, admin);
+  assert.equal((await call(`/api/orders/${orderId}/problem`, 'POST', body, other)).status, 404);
+  assert.equal((await call(`/api/orders/${orderId}/problem`, 'POST', body, user)).status, 201);
+  assert.equal((await call(`/api/orders/${orderId}/problem`, 'POST', body, user)).status, 409);
+  assert.equal((await call('/api/admin/returns', 'GET', null, user)).status, 403);
+  assert.equal((await call(`/api/admin/returns/${orderId}`, 'PATCH', { status: 'approved', reply: 'Reprinting' }, admin)).status, 200);
+  assert.equal((await call('/api/returns', 'GET', null, user)).data.returns[0].status, 'approved');
+  assert.equal((await call('/api/returns', 'GET', null, other)).data.returns.length, 0);
+});
+
+test('chatbot cancel only offers a button, never cancels by itself', async () => {
+  const id = (await call('/api/orders', 'POST', { items: [{ productId: 'p2' }], address }, user)).data.order.id;
+  const chat = async (message, cookie) => (await call('/api/chat', 'POST', { message }, cookie)).data;
+  assert.equal((await chat('cancel my order', user)).cancel, id);
+  assert.equal((await chat(`order ${id} cancel pannu`, other)).cancel, undefined);
+  assert.equal((await chat('how to cancel an order', user)).cancel, undefined);
+  assert.equal((await call('/api/orders', 'GET', null, user)).data.orders.find((o) => o.id === id).stage, 1);
+});
+
+test('agent: direct commands become checked actions; markers are validated', async () => {
+  const chat = async (message, extra) => (await call('/api/chat', 'POST', { message, ...extra })).data;
+  const a = await chat('add it to cart and apply festive10 then open checkout', { suggested: ['p2'] });
+  assert.deepEqual(a.actions.map((x) => x.type), ['add', 'coupon', 'open']);
+  assert.equal(a.actions[0].id, 'p2');
+  assert.equal((await chat('how to add to cart', { suggested: ['p2'] })).actions.length, 0);
+  const { splitActions } = require('../server/agent');
+  const r = splitActions('ok [[do:add p2 99; open admin; pay now; add zz 1; theme dark]]');
+  assert.deepEqual(r.actions, [{ type: 'add', id: 'p2', qty: 10 }, { type: 'theme', mode: 'dark' }]);
+});

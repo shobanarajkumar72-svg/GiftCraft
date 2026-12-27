@@ -69,9 +69,28 @@ Commission default 10%; `.env`-la `COMMISSION_PERCENT=15` maadhiri maathalaam. S
 - HTTPS venum; `.env`-la `COOKIE_SECURE=1`. Proxy pinnaadi irundhaa `TRUST_PROXY=1`.
 - `data/` folder (database + photos) permanent disk-la irukkanum, adikkadi backup edunga. Restart-la files azhiyura free hosting-la orders poidum.
 
+## Email setup (forgot password, order mails)
+
+1. brevo.com-la free account create pannunga; sender email-ah verify pannunga.
+2. "SMTP & API" page-la API key edunga.
+3. `.env`-la `BREVO_API_KEY=...` and `MAIL_FROM=unga-verified-email` podunga, server restart pannunga.
+
+Setup pannalana, password code server terminal-la print aagum (testing-kku mattum; live site-la kandippa setup pannunga).
+
+## Puthusa serndhadhu
+
+- Forgot password, order placed / shipped / delivered / cancelled mails
+- Dark mode, recently viewed, pincode delivery date, receipt print
+- Delivered order-kku "Report a problem" (7 naal); admin "Problems" tab-la approve / reject. Refund-ah neenga thaan manual-ah pannanum
+- Chat: "add to cart", "cancel my order" (button confirm), photo anuppi gift idea (AI key venum; photo AI provider-kku pogum)
+
+## Gifty (AI agent)
+
+Chat-la sonna site-la adhuve seyyum: cart-la add / remove, coupon apply, search, page open, wishlist, dark mode. Order place panradhu, pay panradhu, cancel panradhu neenga button press panna thaan. AI key irundha free-ah pesalaam (cart items AI provider-kku pogum); illana "add to cart", "open checkout", "apply FESTIVE10" maari nera commands mattum.
+
 ## Innum illaadhadhu
 
-- Email / SMS notification, forgot password
+- SMS notification
 - Razorpay refund automatic illa: "REFUND DUE" order-ku dashboard-la neenga refund pannanum
 - Privacy policy, terms, refund policy pages; GST invoice
 - Contact page-la irukkura phone/email sample thaan, maathunga (`public/js/app.js`, `server/chat.js`)

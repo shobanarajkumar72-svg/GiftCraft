@@ -3,7 +3,7 @@ let adminData = null, adminLoading = false, editing = null;
 async function loadAdmin(){
   if(adminLoading) return;
   adminLoading = true;
-  try{ await refreshStore(); adminData = await api('/api/admin/summary'); render(); }
+  try{ await refreshStore(); adminData = await api('/api/admin/summary'); adminData.returns = (await api('/api/admin/returns')).returns; render(); }
   catch(e){ toast(esc(e.message)); }
   finally{ adminLoading = false; }
 }
@@ -96,7 +96,7 @@ function AdminPage(){
   if(!adminData){ loadAdmin(); return `${Header()}<div class="wrap page-hero"><p>Loading…</p></div>`; }
   const tab = parseQuery().tab || 'dashboard';
   const d = adminData;
-  const tabs = [['dashboard','Dashboard'],['orders','Orders'],['products','Products'],['sellers','Sellers'],['coupons','Coupons'],['customers','Customers'],['messages','Messages']];
+  const tabs = [['dashboard','Dashboard'],['orders','Orders'],['returns','Problems'],['products','Products'],['sellers','Sellers'],['coupons','Coupons'],['customers','Customers'],['messages','Messages']];
   const views = {
     dashboard: () => {
       const low = PRODUCTS.filter(p=>p.stock<=5);
@@ -108,6 +108,10 @@ function AdminPage(){
       <div><strong>${esc(s.shop)}</strong> · ${esc(s.status.toUpperCase())}<p>${esc(s.email)} · ${esc(s.phone)}</p></div>
       <div style="display:flex;gap:8px;">${s.status!=='approved'? `<button class="btn btn-primary btn-sm" onclick="adminCall('/api/admin/sellers/${s.id}','PATCH',{status:'approved'},'Seller approved')">Approve</button>`:''}
       ${s.status!=='blocked'? `<button class="btn btn-outline btn-sm" onclick="adminCall('/api/admin/sellers/${s.id}','PATCH',{status:'blocked'},'Seller blocked')">Block</button>`:''}</div></div>`).join('') || '<p>No seller applications yet.</p>',
+    returns: () => d.returns.map(r=>`<div style="${box}"><strong class="mono">${r.orderId}</strong> · ${esc(r.reason)} · <strong>${esc(r.status.toUpperCase())}</strong><p>${esc(r.email)}</p><p>${esc(r.details)}</p>
+      ${r.photo? `<img src="${esc(r.photo)}" alt="Customer photo" style="max-width:180px;border-radius:8px;margin-top:8px;">`:''}
+      ${r.status==='requested'? `<input type="text" id="reply_${r.orderId}" placeholder="Message to customer" style="width:100%;margin:10px 0;">
+      <button class="btn btn-primary btn-sm" onclick="answerReturn('${r.orderId}','approved')">Approve</button> <button class="btn btn-outline btn-sm" onclick="answerReturn('${r.orderId}','rejected')">Reject</button>` : `<p>Reply: ${esc(r.reply)||'-'}</p>`}</div>`).join('') || '<p>No problems reported.</p>',
     orders: () => d.orderList.map(AdminOrder).join('') || '<p>No orders yet.</p>',
     products: () => `${editing? ProductForm() : `<button class="btn btn-primary btn-sm" style="margin-bottom:14px;" onclick="editProduct('new')">+ Add Product</button>`}
       ${PRODUCTS.map(p=>`<div style="${box}display:flex;align-items:center;gap:14px;padding:12px;">
