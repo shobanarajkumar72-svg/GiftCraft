@@ -26,7 +26,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS signup_codes (
 // Email check at signup. On when mail is set up, or with VERIFY_SIGNUP=1 (code prints in the terminal).
 // Returns false after sending a code, true when the given code is right.
 async function verifySignup(req, email, code, { fail, limit }) {
-  if (!enabled() && process.env.VERIFY_SIGNUP !== '1') return true;
   if (!code) {
     limit(req, 'signup-code', 5, 15 * 60_000);
     const fresh = String(crypto.randomInt(100000, 1000000));
